@@ -4,6 +4,7 @@
 #include <limits.h>
 #include <locale.h>
 #include <signal.h>
+#include <stdlib.h>
 #include <sys/select.h>
 #include <time.h>
 #include <unistd.h>
@@ -2039,6 +2040,31 @@ usage(void)
 	    " [stty_args ...]\n", argv0, argv0);
 }
 
+static void
+xsetlocaledir(void)
+{
+	static const char *const dirs[] = {
+		"/usr/share/X11/locale",
+		"/usr/local/share/X11/locale",
+		"/usr/lib/X11/locale",
+		"/usr/X11R6/lib/X11/locale",
+	};
+	char path[PATH_MAX];
+	size_t i;
+
+	if (getenv("XLOCALEDIR"))
+		return;
+
+	/* Xlib's build-time prefix may differ from the installed locale data. */
+	for (i = 0; i < LEN(dirs); i++) {
+		snprintf(path, sizeof(path), "%s/locale.dir", dirs[i]);
+		if (access(path, R_OK) == 0) {
+			setenv("XLOCALEDIR", dirs[i], 0);
+			return;
+		}
+	}
+}
+
 int
 main(int argc, char *argv[])
 {
@@ -2098,6 +2124,7 @@ run:
 		opt_title = (opt_line || !opt_cmd) ? "st" : opt_cmd[0];
 
 	setlocale(LC_CTYPE, "");
+	xsetlocaledir();
 	XSetLocaleModifiers("");
 	cols = MAX(cols, 1);
 	rows = MAX(rows, 1);
